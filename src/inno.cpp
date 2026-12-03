@@ -782,9 +782,7 @@ void run(const Options& options) {
         bytes += static_cast<uint64_t>(installer.locations[index].original_size) * outputs.size();
     }
     const auto missing = std::ranges::count_if(plan.skipped, [](const auto& entry) { return !entry.generated; });
-    info(options) << heading(to_utf8(installer.header["AppName"]) + ' ' + to_utf8(installer.header["AppVersion"]),
-                             kind_name(Format::inno))
-                  << '\n';
+    info(options) << product_line(to_utf8(installer.header["AppName"]) + ' ' + to_utf8(installer.header["AppVersion"]));
     detail(options) << "Setup data " << installer.version << ", compression " << installer.method << ", encryption "
                     << installer.encryption << (installer.spanned ? ", disk spanning" : "") << '\n'
                     << installer.files.size() << (installer.files.size() == 1 ? " entry" : " entries")

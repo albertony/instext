@@ -126,7 +126,8 @@ void run(const Options& options);
 // linked into this program, and the 7-Zip engine it finds, which is loaded for that.
 std::string about(const Options& options);
 
-// What kind of file options.input is, and running the matching handler.
+// What kind of file options.input is, and running the matching handler. run() first prints that
+// kind, which is the first line of every report.
 enum class Format { unknown, msi, burn, inno, nsis, sfx, archive };
 Format detect(const Options& options);
 void run(Format format, const Options& options);

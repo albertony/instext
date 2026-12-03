@@ -122,8 +122,8 @@ bool opens_as(const Options& options, const bit7z::BitInFormat& format) {
 // ... as elsewhere in this tool, where 7-Zip itself would overwrite the first.
 // `details` are further lines for --verbose, each ending in a newline, that come before the line
 // about what the archive holds; `verified` is what the last line of the report says about checks.
-void run_archive(const Options& options, const bit7z::BitArchiveReader& archive, std::string_view kind,
-                 std::string_view details, std::string_view verified) {
+void run_archive(const Options& options, const bit7z::BitArchiveReader& archive, std::string_view details,
+                 std::string_view verified) {
     std::map<uint32_t, std::string> names;  // item index -> output path
     OutputNames taken;
     uint64_t bytes = 0;
@@ -132,7 +132,6 @@ void run_archive(const Options& options, const bit7z::BitArchiveReader& archive,
         names[item.index()] = taken.claim(guard_device_names(item.path()), item.index());
         bytes += item.size();
     }
-    info(options) << heading("", kind) << '\n';
     detail(options) << "Handled by the external 7-Zip engine\n" << details;
     info(options) << contents(options, names.size(), "file", bytes) << '\n';
     if (options.list) {
@@ -229,7 +228,7 @@ void run(const Options& options) {
         verified += checksum ? "the installer's own checksum (CRC-32) matches"
                              : "the installer has no checksum of its own";
     }
-    run_archive(options, archive, kind_name(Format::nsis), "", verified);
+    run_archive(options, archive, "", verified);
 }
 
 }  // namespace nsis
@@ -251,7 +250,7 @@ void run(const Options& options) {
         at = stop + 1;
     }
     const std::string note = listed("Stub settings:", lines);  // what the stub does once the files are out
-    run_archive(options, archive, kind_name(Format::sfx), note, options.test ? "no errors found" : "");
+    run_archive(options, archive, note, options.test ? "no errors found" : "");
     if (options.internals && !options.list && !options.test && !settings.empty()) {
         const fs::path file = options.outdir / kInternals / "settings.txt";
         fs::create_directories(file.parent_path());
@@ -281,7 +280,7 @@ bool detect(const Options& options) {
 
 void run(const Options& options) {
     const bit7z::BitArchiveReader archive{sevenzip(options), shown(options.input), bit7z::BitFormat::Auto};
-    run_archive(options, archive, kind_name(Format::archive), "", options.test ? "no errors found" : "");
+    run_archive(options, archive, "", options.test ? "no errors found" : "");
 }
 
 }  // namespace archive

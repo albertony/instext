@@ -50,12 +50,14 @@ something, gives status 2.
 
 ### What is printed
 
-The report says what the file is, what it holds and what was done with it. With `-l` the list of files follows in
-place of the last part, one file per line with its size in bytes. A line that ends in a colon introduces a list,
-whose items are indented, such as the files that an installer names but does not carry. The report goes to
-standard output and errors go to standard error.
+The report says what the file is, what it holds and what was done with it. Its first line is the kind of file,
+printed as soon as that is known, so that an error from reading the file comes after it. The next line is the
+product with its version, where the installer names them. With `-l` the list of files follows in place of the
+last part, one file per line with its size in bytes. A line that ends in a colon introduces a list, whose items
+are indented, such as the files that an installer names but does not carry. The report goes to standard output
+and errors go to standard error.
 
-`-v` adds the technical details, right after the line that says what the file is: the format, compression and
+`-v` adds the technical details, right after the lines that say what the file is: the format, compression and
 encryption of an Inno Setup installer, the code page and cabinets of a Windows Installer package, the parts of a
 Burn bundle (its engine, its bootstrapper application and its containers) with the packages it would install, in
 their order, and the settings of a 7-Zip self-extracting archive. The report then ends as it does without `-v`,
@@ -82,7 +84,8 @@ List an Inno Setup installer:
 
 ```console
 $ instext -l innosetup-7.1.1-x64.exe
-Inno Setup 7.1.1 - Inno Setup installer
+Inno Setup installer
+Inno Setup 7.1.1
 136 files, 50.3 MiB
         3062  tmp/isdonate.bmp
         7838  tmp/isdonate_dark.bmp
@@ -97,7 +100,8 @@ Check a Windows Installer package without writing anything:
 
 ```console
 $ instext -t gh_2.105.0_windows_amd64.msi
-GitHub CLI 2.105.0 - Windows Installer package
+Windows Installer package
+GitHub CLI 2.105.0
 1 file, 40.0 MiB
 Tested: no errors found
 ```
@@ -109,7 +113,8 @@ checksum matches is said only with `-v`, as here; one that does not match ends t
 $ instext -v --checksum sha256:8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0 innosetup-7.1.1-x64.exe
 Reading innosetup-7.1.1-x64.exe
 SHA-256 of the file matches the checksum given
-Inno Setup 7.1.1 - Inno Setup installer
+Inno Setup installer
+Inno Setup 7.1.1
 Setup data 7.1.1, compression lzma2, encryption none
 137 entries in [Files], 136 stored files
 136 files, 50.3 MiB (52782767 bytes)
@@ -122,13 +127,15 @@ Extract a Burn bundle, and then the packages inside it:
 
 ```console
 $ instext -r wix314.exe
-WiX Toolset v3.14.1.8722 3.14.1.8722 - WiX Burn bundle
+WiX Burn bundle
+WiX Toolset v3.14.1.8722 3.14.1.8722
 16 payloads, 30.6 MiB; 1 not embedded
 Not embedded:
   redist/NDP462-KB3151800-x86-x64-AllOS-ENU.exe (external: downloaded or shipped next to the bundle)
 Extracted to wix314.exe.extracted; all sizes and hashes match the manifest
 
-WiX Toolset v3.14 Core 3.14.8722 - Windows Installer package
+Windows Installer package
+WiX Toolset v3.14 Core 3.14.8722
 244 files, 28.3 MiB
 Extracted to wix314.exe.extracted/data/core.msi.extracted
 ...
@@ -139,7 +146,8 @@ See what that bundle would install, with the other technical details:
 ```console
 $ instext -t -v wix314.exe
 Reading wix314.exe
-WiX Toolset v3.14.1.8722 3.14.1.8722 - WiX Burn bundle
+WiX Burn bundle
+WiX Toolset v3.14.1.8722 3.14.1.8722
 Burn engine 3.x
 Bootstrapper application with 34 internal files
 1 attached container

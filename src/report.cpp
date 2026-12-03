@@ -93,11 +93,11 @@ std::string_view kind_name(Format format) {
     return {};
 }
 
-std::string heading(std::string_view product, std::string_view kind) {
+std::string product_line(std::string_view product) {
     std::string name = printable(product);
     name.erase(0, name.find_first_not_of(' '));  // name or version can be missing
     name.erase(name.find_last_not_of(' ') + 1);
-    return name.empty() ? std::string(kind) : name + " - " + std::string(kind);
+    return name.empty() ? name : name + '\n';
 }
 
 std::string outcome(const Options& options, uint64_t done, uint64_t all, std::string_view unit,

@@ -30,10 +30,12 @@ std::string place(const Options& options, const fs::path& path);
 // "Reading <file>".
 std::string reading(const Options& options);
 // What a file of this format is called: "Windows Installer package". This is the one place where
-// those names are written.
+// those names are written. It is the first line otherwise, which run() prints before the file is
+// read as that format.
 std::string_view kind_name(Format format);
-// The first line otherwise: "<product> - <kind>", or the kind alone where no product is known.
-std::string heading(std::string_view product, std::string_view kind);
+// The next line, for an installer that names its product: "GitHub CLI 2.105.0". It ends in a
+// newline. Where no product is known there is no such line: the result is empty.
+std::string product_line(std::string_view product);
 // What the file holds: "3411 files, 722.5 MiB", or "No files". The size is in binary units, as
 // Windows counts; --verbose adds it to the byte: "722.5 MiB (757580680 bytes)".
 std::string contents(const Options& options, uint64_t count, std::string_view unit, uint64_t bytes);

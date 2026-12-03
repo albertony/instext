@@ -294,7 +294,7 @@ void run(const Options& options) {
     // them, with their kind and the number of their payloads. All of that is for --verbose and
     // comes first, so that the report ends as it does without it: what there is to extract, what
     // is not there, and what was done.
-    info(options) << heading(product, kind_name(Format::burn)) << '\n';
+    info(options) << product_line(product);
     detail(options) << "Burn engine " << printable(root.attribute("EngineVersion").as_string("3.x")) << '\n'
                     << "Bootstrapper application with " << amount(ux_payloads.size() + 1, "internal file") << '\n'
                     << amount(layout.size() - 1, "attached container")

@@ -27,6 +27,9 @@ Format detect(const Options& options) {
 }
 
 void run(Format format, const Options& options) {
+    // A report starts with what the file is, said as soon as that is known and before the file is
+    // read as such: an error from there follows the line that tells which kind of file it is about.
+    if (format != Format::unknown) info(options) << kind_name(format) << std::endl;
     switch (format) {
         case Format::msi: return msi::run(options);
         case Format::burn: return burn::run(options);

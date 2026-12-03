@@ -319,8 +319,7 @@ void run(const Options& options) {
     }
     if (loose > 10) absent.push_back("... and " + std::to_string(loose - 10) + " more");
 
-    info(options) << heading(properties["ProductName"] + ' ' + properties["ProductVersion"], kind_name(Format::msi))
-                  << '\n';
+    info(options) << product_line(properties["ProductName"] + ' ' + properties["ProductVersion"]);
     detail(options) << "Code page " << database.codepage << '\n' << amount(cabinets, "cabinet") << '\n';
     info(options) << contents(options, inside, "file", bytes)
                   << (inside != entries.size() ? "; " + std::to_string(entries.size() - inside) + " not embedded" : "")

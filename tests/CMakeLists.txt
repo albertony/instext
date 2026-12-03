@@ -21,6 +21,8 @@ endif()
 set(no_engine --7zip "${work}/no-such-engine")
 
 # check(<name> <regular expression that the output must match> <instext arguments>...)
+# No semicolon may stand in the expression: CTest would take it as two expressions, of which either
+# is enough. A dot stands for it here, as it does for brackets and backslashes.
 function(check name expected)
     add_test(NAME ${name} COMMAND instext ${ARGN})
     set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -53,6 +55,12 @@ check(inno-6       "Inno Setup installer with setup data 6\\.7\\.0, which is not
 damaged(inno-damaged "${inno}" 8600000 "does not decompress|SHA-256 mismatch")
 # One bit flipped in the loader's offset table, which then no longer matches its checksum.
 damaged(inno-table   "${inno}" 1411750 "looks like an Inno Setup installer, but the offset table")
+# A copy that ends early: the run fails before anything of the installer is read. The first line
+# of the report is there all the same, since it is printed as soon as the kind of file is known,
+# and it is what tells which kind of file the error is about.
+damaged(inno-cut     "${inno}" 5000000 "installer is truncated .5000000 of 14324372 bytes." cut)
+check(inno-cut-kind  "^Inno Setup installer\n" ${no_engine} -t "${work}/inno-cut.bin")
+set_tests_properties(inno-cut-kind PROPERTIES FIXTURES_REQUIRED inno-cut)
 
 # made(<name> <helper> <regular expression that the output must match> <arguments of the helper after its target>...)
 # The test extracts a small installer that a helper writes first: makeinno an Inno Setup installer,
@@ -110,7 +118,7 @@ made(inno-slice-last     makeinno "cannot open .*inno-slice-last-2147483648\\.bi
 set(skipped "  app.outside0\\.txt .external file, copied from outside the installer.\n")
 set(skipped "${skipped}  app.outside1\\.txt .downloaded at install time.\n")
 set(skipped "${skipped}  app.outside2\\.txt .archive extracted at install time.\n")
-made(inno-outside makeinno "3 files, [^\n]*; 3 not embedded\nNot embedded:\n${skipped}Extracted to " 3 3 +3)
+made(inno-outside makeinno "3 files, [^\n]*. 3 not embedded\nNot embedded:\n${skipped}Extracted to " 3 3 +3)
 # What an installer of Inno Setup 5 or 6 begins with: the loader's offset table in its earlier
 # layout, and setup data named with the mark of a Unicode installer behind the version. It is
 # refused under that version. With setup data of another name there is no version to give.
@@ -138,11 +146,12 @@ check(sfx-test "107 files, .*Tested: no errors found" ${engine} -t "${sfx}")
 damaged(sfx-damaged "${sfx}" 800000 "Data error|CRC failed")
 
 set(burn "${samples}/wix314.exe")
-set(absent "16 payloads, 30\\.6 MiB; 1 not embedded\nNot embedded:\n  redist[^\n]* .external: downloaded[^\n]*\n")
-check(burn-test    "WiX Burn bundle\n${absent}Tested: all sizes and hashes match the manifest" ${engine} -t "${burn}")
+set(absent "16 payloads, 30\\.6 MiB. 1 not embedded\nNot embedded:\n  redist[^\n]* .external: downloaded[^\n]*\n")
+check(burn-test    "^WiX Burn bundle\nWiX Toolset [^\n]*\n${absent}Tested: all sizes and hashes match the manifest"
+      ${engine} -t "${burn}")
 # The output folder is named relative to the folder the test runs in here, and the reports have to
 # show it by that name, for the bundle and for a package inside it.
-check(burn-recurse "Extracted to burn; .*244 files, 28\\.3 MiB.Extracted to burn.data.core\\.msi\\.extracted\n"
+check(burn-recurse "Extracted to burn. .*244 files, 28\\.3 MiB.Extracted to burn.data.core\\.msi\\.extracted\n"
       ${engine} --force -r -o burn "${burn}")
 set_tests_properties(burn-recurse PROPERTIES WORKING_DIRECTORY "${work}" FIXTURES_SETUP burn-recursed)
 # One of the bundle's packages, copied to a folder of its own without its cabinet, which is a
@@ -151,9 +160,10 @@ set_tests_properties(burn-recurse PROPERTIES WORKING_DIRECTORY "${work}" FIXTURE
 file(MAKE_DIRECTORY "${work}/msi-alone")
 add_test(NAME msi-alone-copy COMMAND ${CMAKE_COMMAND} -E copy "${work}/burn/data/core.msi" "${work}/msi-alone/core.msi")
 set_tests_properties(msi-alone-copy PROPERTIES FIXTURES_REQUIRED burn-recursed FIXTURES_SETUP msi-alone)
-set(alone "No files; 244 not embedded\nNot embedded:\n  Cabinet core1\\.cab with 244 files ")
+set(alone "No files. 244 not embedded\nNot embedded:\n  Cabinet core1\\.cab with 244 files ")
 set(alone "${alone}.a separate file, not found next to the package.\n")
-check(msi-alone "Windows Installer package\n${alone}Nothing to test\n" ${engine} -t "${work}/msi-alone/core.msi")
+check(msi-alone "^Windows Installer package\nWiX Toolset v3\\.14 Core [^\n]*\n${alone}Nothing to test\n"
+      ${engine} -t "${work}/msi-alone/core.msi")
 set_tests_properties(msi-alone PROPERTIES FIXTURES_REQUIRED msi-alone)
 damaged(burn-damaged "${burn}" 19500000 "Data error|does not match the size and hash")
 damaged(burn-cut     "${burn}" 20000000 "the bundle is truncated" cut)
@@ -177,12 +187,12 @@ set_tests_properties(burn-devices-list PROPERTIES FIXTURES_REQUIRED burn-devices
 set(outside "  loose\\.bin .external: shipped next to the bundle.\n")
 set(outside "${outside}  fetched\\.bin .external: downloaded or shipped next to the bundle.\n")
 set(outside "${outside}  packed\\.bin .in the detached container made\\.cab.\n")
-made(burn-outside makeburn "1 payload, [^\n]*; 3 not embedded\nNot embedded:\n${outside}Extracted to "
+made(burn-outside makeburn "1 payload, [^\n]*. 3 not embedded\nNot embedded:\n${outside}Extracted to "
      sha1 in.bin external:loose.bin download:fetched.bin detached:packed.bin)
 set(parts "\nBurn engine 3\\.x\nBootstrapper application with 1 internal file\n")
 set(parts "${parts}1 attached container, 1 detached container\n")
 set(chain "Install chain:\n  p0 .MsiPackage, 1 payload.\n  p1 .MsiPackage, 1 payload, not embedded.\n")
-check(burn-outside-verbose "${parts}${chain}.*\n1 payload, [^\n]*; 3 not embedded\nNot embedded:\n"
+check(burn-outside-verbose "${parts}${chain}.*\n1 payload, [^\n]*. 3 not embedded\nNot embedded:\n"
       ${engine} -v -t "${work}/burn-outside.exe")
 set_tests_properties(burn-outside-verbose PROPERTIES FIXTURES_REQUIRED burn-outside)
 # A bundle with a package inside that cannot be read: with -r that is reported under the package's
@@ -303,21 +313,23 @@ set_tests_properties(burn-clash PROPERTIES FIXTURES_REQUIRED "burn-clash;folders
 # How much is printed. By default the report, without the technical details that -v adds, such as
 # the packages a bundle would run. With -q only the list of -l, and otherwise nothing at all.
 # With -v the whole report is pinned for three formats: every line starts at the left margin, and
-# only the items of a list are indented, below a line that ends in a colon. What -v adds comes
-# right after the first line, so that a report ends alike with and without it.
+# only the items of a list are indented, below a line that ends in a colon. The first line is the
+# kind of file, and the next the product, where the installer names one. What -v adds comes right
+# after those, so that a report ends alike with and without it.
 set_tests_properties(burn-test PROPERTIES FAIL_REGULAR_EXPRESSION "Install chain:|engine|Bootstrapper|bytes|Reading ")
-set(exact "16 payloads, 30\\.6 MiB .32133190 bytes.; 1 not embedded\nNot embedded:\n  redist[^\n]*\n")
+set(exact "16 payloads, 30\\.6 MiB .32133190 bytes.. 1 not embedded\nNot embedded:\n  redist[^\n]*\n")
 set(chain "Install chain:\n  NetFx462Redist .ExePackage, 1 payload, not embedded.\n")
 set(chain "${chain}  core\\.msi .MsiPackage, 2 payloads.\n")
 set(parts "Burn engine 3\\.x\nBootstrapper application with 34 internal files\n1 attached container\n")
-check(report-verbose "WiX Burn bundle\n${parts}${chain}.*\n${exact}Tested: all sizes"
+set(first "^Reading [^\n]*\nWiX Burn bundle\nWiX Toolset [^\n]*\n")
+check(report-verbose "${first}${parts}${chain}.*\n${exact}Tested: all sizes"
       ${engine} -v -t "${burn}")
 set(made "Setup data 7\\.1\\.1, compression lzma2, encryption none\n137 entries in .Files., 136 stored files\n")
 set(held "136 files, 50\\.3 MiB .52782767 bytes.\nNot embedded:\n  Uninstaller .generated at install time.\n")
-check(report-verbose-inno "^Reading [^\n]*\nInno Setup 7\\.1\\.1 - Inno Setup installer\n${made}${held}Tested: all"
+check(report-verbose-inno "^Reading [^\n]*\nInno Setup installer\nInno Setup 7\\.1\\.1\n${made}${held}Tested: all"
       ${no_engine} -v -t "${inno}")
 set(held "Code page 1252\n1 cabinet\n1 file, 40\\.0 MiB .41905976 bytes.\n")
-check(report-verbose-msi "^Reading [^\n]*\nGitHub CLI 2\\.105\\.0 - Windows Installer package\n${held}Tested: no errors"
+check(report-verbose-msi "^Reading [^\n]*\nWindows Installer package\nGitHub CLI 2\\.105\\.0\n${held}Tested: no errors"
       ${engine} -v -t "${msi}")
 check(report-quiet-list "^ +[0-9]+  LICENSE\\.txt" ${engine} -q -l "${zip}")
 set_tests_properties(report-quiet-list PROPERTIES FAIL_REGULAR_EXPRESSION "Archive|files, ")
@@ -328,7 +340,7 @@ set_tests_properties(report-quiet-test PROPERTIES FAIL_REGULAR_EXPRESSION ".")
 # name as it was given. These two run in a folder of their own and name everything through "..".
 file(MAKE_DIRECTORY "${work}/elsewhere")
 set(named "\\.\\..out-named")
-check(report-folder-named "Extracted to ${named}; [^\n]*\nWrote 1 internal file to ${named}._internals\n"
+check(report-folder-named "Extracted to ${named}. [^\n]*\nWrote 1 internal file to ${named}._internals\n"
       ${engine} --force -i -o ../out-named ../burn-names.exe)
 check(report-folder-default "Extracted to \\.\\..texts\\.zip\\.extracted\n" ${engine} --force ../texts.zip)
 set_tests_properties(report-folder-named report-folder-default PROPERTIES WORKING_DIRECTORY "${work}/elsewhere")
