@@ -3,7 +3,8 @@
 // Supported: setup data formats "7.0.0.3" (Inno Setup 7.0.0 - 7.1.0) and
 // "7.1.1", 32- and 64-bit installers, including disk spanning (setup-N.bin).
 // Not supported: encrypted installers, UseSetupLdr=no, Inno Setup 6 and older,
-// modified Inno Setup builds.
+// modified Inno Setup builds. An installer of another version is told apart
+// only as far as it takes to say in the error what it is.
 //
 // Every layout is transcribed from the Inno Setup sources
 // (github.com/jrsoftware/issrc, tag is-7_1_1, Projects/Src: Shared.Struct.pas,
@@ -48,6 +49,10 @@ struct OffsetTable {  // TSetupLdrOffsetTable, revision 2
     uint32_t exe_size, exe_crc;
     int64_t offset0, offset1;  // setup-0 data (headers) and setup-1 data (files)
     uint32_t padding, table_crc;
+};
+struct OldOffsetTable {  // the same in revision 1, which older installers have: 32-bit sizes and offsets
+    char id[12];
+    uint32_t version, total_size, offset_exe, exe_size, exe_crc, offset0, offset1, table_crc;
 };
 struct EncryptionHeader {  // CRC, then TSetupEncryptionHeader
     uint32_t crc;
@@ -100,8 +105,9 @@ struct Location {  // TSetupFileLocationEntry
     uint8_t flags;
 };
 #pragma pack(pop)
-static_assert(sizeof(OffsetTable) == 64 && sizeof(EncryptionHeader) == 53 && sizeof(BlockHeader) == 13 &&
-              sizeof(HeaderTail) == 166 && sizeof(FileTail) == 81 && sizeof(Location) == 89);
+static_assert(sizeof(OffsetTable) == 64 && sizeof(OldOffsetTable) == 44 && sizeof(EncryptionHeader) == 53 &&
+              sizeof(BlockHeader) == 13 && sizeof(HeaderTail) == 166 && sizeof(FileTail) == 81 &&
+              sizeof(Location) == 89);
 
 constexpr uint8_t kCallOptimized = 4, kEncrypted = 8, kCompressed = 16;           // Location::flags
 constexpr uint64_t kDownload = 1ull << 30, kExtractArchive = 1ull << 31;          // FileTail::options
@@ -382,6 +388,24 @@ private:
     std::unique_ptr<File> slice_;
 };
 
+// Setup data starts with 64 bytes that name its format, as in "Inno Setup Setup Data (7.1.1)":
+// the version is that of the first Inno Setup with this format. Older Unicode installers have
+// " (u)" behind the name. This gives the version, or nothing if the name is of another kind.
+std::string data_version(std::string_view name) {
+    constexpr std::string_view prefix = "Inno Setup Setup Data (", unicode = " (u)";
+    name = name.substr(0, name.find('\0'));
+    if (name.ends_with(unicode)) name.remove_suffix(unicode.size());
+    if (!name.starts_with(prefix) || !name.ends_with(')')) return {};
+    return std::string(name.substr(prefix.size(), name.size() - prefix.size() - 1));
+}
+
+// The error for an installer whose setup data is of a version this reader does not know. It says
+// what the file is, so that it is not taken for something no reader here was tried on.
+[[noreturn]] void refuse_version(const std::string& found, std::string_view otherwise) {
+    throw Error("Inno Setup installer " + (found.empty() ? std::string(otherwise) : "with setup data " + found) +
+                ", which is not supported (InstExt reads setup data 7.0.0.3 and 7.1.1, of Inno Setup 7.0.0 to 7.1.1)");
+}
+
 // TSetupLdrOffsetTable lives in RCDATA resource 11111 of the loader; a
 // CRC-validated scan for its signature finds it as well.
 void Installer::read_offset_table() {
@@ -391,6 +415,14 @@ void Installer::read_offset_table() {
         const std::string_view text = chars(buffer);
         for (size_t at = text.find(kLoaderSig); at != text.npos && at + sizeof(OffsetTable) <= buffer.size();
              at = text.find(kLoaderSig, at + 1)) {
+            // The table of an older installer. Its setup data has another layout, but begins with its
+            // name like any other, which is read for the error.
+            const auto old = pod<OldOffsetTable>(View(buffer).subspan(at));
+            if (old.version == 1 && crc32_of(View(buffer).subspan(at, 40)) == old.table_crc) {
+                const bool in_file = old.offset0 <= file.size() && file.size() - old.offset0 >= 64;
+                refuse_version(in_file ? data_version(chars(file.read_at(old.offset0, 64))) : std::string(),
+                               "of an older version");
+            }
             const auto candidate = pod<OffsetTable>(View(buffer).subspan(at));
             if (candidate.version != 2 || crc32_of(View(buffer).subspan(at, 60)) != candidate.table_crc) continue;
             table = candidate;
@@ -401,18 +433,14 @@ void Installer::read_offset_table() {
             return;
         }
     }
-    throw Error("no Inno Setup 6.5+/7 loader offset table found (not an Inno Setup installer, or an older version)");
+    throw Error("looks like an Inno Setup installer, but the offset table of its loader is damaged or of an unknown "
+                "kind");
 }
 
 void Installer::read_setup_data() {
     uint64_t pos = static_cast<uint64_t>(table.offset0);
-    const Bytes id = file.read_at(pos, 64);
-    const std::string setup_id(chars(id).substr(0, chars(id).find('\0')));
-    constexpr std::string_view prefix = "Inno Setup Setup Data (";
-    if (setup_id.starts_with(prefix) && setup_id.ends_with(')'))
-        version = setup_id.substr(prefix.size(), setup_id.size() - prefix.size() - 1);
-    if (version != "7.0.0.3" && version != "7.1.1")
-        throw Error("unsupported setup data format '" + setup_id + "' (known: 7.0.0.3, 7.1.1)");
+    version = data_version(chars(file.read_at(pos, 64)));
+    if (version != "7.0.0.3" && version != "7.1.1") refuse_version(version, "of an unknown version");
     pos += 64;
 
     const Bytes encryption_bytes = file.read_at(pos, sizeof(EncryptionHeader));

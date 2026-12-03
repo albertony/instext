@@ -17,6 +17,10 @@
 // sense either and that the reader is to leave alone. The other files have no date.
 // The application's name holds an escape sequence and a character that reverses the direction of
 // text, neither of which may reach the terminal. The layout is the one src/inno.cpp describes.
+//   makeinno <target> old <name>
+// writes what an installer of an older Inno Setup version begins with, and nothing else: the
+// loader's offset table in its earlier layout, with 32-bit offsets, and the name that setup data
+// starts with, such as "Inno Setup Setup Data (5.5.7) (u)". The reader is to say what it is.
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -77,10 +81,37 @@ std::string block(const std::string& plain, bool compressed = false) {
     return out + header + pieces;
 }
 
+int written(const char* target, const std::string& file) {
+    boost::nowide::ofstream out(target, std::ios::binary);
+    out.write(file.data(), static_cast<std::streamsize>(file.size()));
+    out.close();
+    if (!out) {
+        boost::nowide::cerr << "makeinno: cannot write " << target << '\n';
+        return 1;
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const boost::nowide::args utf8_arguments(argc, argv);
+    if (argc == 4 && std::string_view(argv[2]) == "old") {
+        // The start of a program header, the table, and the 64 bytes for the name of the setup data.
+        std::string file("MZ");
+        file.resize(0x40, '\0');
+        const size_t table = file.size(), offset0 = table + 44;
+        file.append("rDlPtS\xcd\xe6\xd7\x7b\x0b\x2a", 12);
+        put(file, uint32_t{1});
+        put(file, static_cast<uint32_t>(offset0 + 64));  // size of the whole installer
+        file.append(12, '\0');                           // no setup program inside: its place, size and CRC
+        put(file, static_cast<uint32_t>(offset0));
+        put(file, uint32_t{0});  // no file data either
+        put(file, crc(std::string_view(file).substr(table, 40)));
+        file += argv[3];
+        file.resize(offset0 + 64, '\0');
+        return written(argv[1], file);
+    }
     int outside = 0;
     if (argc > 4 && argv[argc - 1][0] == '+') outside = std::atoi(argv[--argc] + 1);
     const bool usable = argc >= 4 && argc <= 7;
@@ -91,7 +122,7 @@ int main(int argc, char** argv) {
     const auto slice = static_cast<int32_t>(spanned ? std::atoi(argv[6]) : 0);
     if (count <= 0 || step <= 0 || copies < 0 || outside < 0) {
         boost::nowide::cerr << "usage: makeinno <target> <number of files> <step> [<padding> [<copies> [<slice>]]] "
-                               "[+<outside>]\n";
+                               "[+<outside>]\n       makeinno <target> old <name>\n";
         return 2;
     }
     const auto stamp = [](int in_year) {  // 3 February of that year, in units of 100 ns since 1601
@@ -187,13 +218,5 @@ int main(int argc, char** argv) {
     file += headers;
     file += "zlb\x1a";
     file += data;
-
-    boost::nowide::ofstream out(argv[1], std::ios::binary);
-    out.write(file.data(), static_cast<std::streamsize>(file.size()));
-    out.close();
-    if (!out) {
-        boost::nowide::cerr << "makeinno: cannot write " << argv[1] << '\n';
-        return 1;
-    }
-    return 0;
+    return written(argv[1], file);
 }

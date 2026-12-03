@@ -399,7 +399,8 @@ is done by hand.
 - **Inno Setup versions.** Only the setup data formats `7.0.0.3` (Inno Setup 7.0.0 to 7.1.0) and `7.1.1` are
   known. Inno Setup changes this format in many releases, so a newer version needs an update of the reader; the
   comment at the top of `src/inno.cpp` says which Inno Setup source files define it. Installers from Inno Setup 6
-  and older are rejected with an error.
+  and older are refused with an error that says what they are and names the version of their setup data, as in
+  `5.5.7`. Those from before Inno Setup 5.1.5 are not recognized as Inno Setup installers at all.
 - **Inno Setup features.** Encrypted installers, installers built with `UseSetupLdr=no` and modified Inno Setup
   builds are not supported. The `[Code]` script comes out as compiled bytecode, and the install script is not
   reconstructed. An installer whose setup data, meaning its tables and not its files, exceeds 256 MiB is refused.

@@ -47,8 +47,12 @@ check(inno-test    "136 files, 50\\.3 MiB.Tested: all SHA-256 hashes match" ${no
 check(inno-list    "8876960  app.ISIDE\\.exe"                   ${no_engine} -l "${inno}")
 check(inno-extract "Wrote 7 internal files to [^\n]*inno._internals\n"
       ${no_engine} --force -i -o "${work}/inno" "${inno}")
-check(inno-6       "unsupported setup data format"              -l "${samples}/innosetup-6.7.4.exe")
+# An installer of a version that is not read is refused as what it is, with the version of its setup data.
+check(inno-6       "Inno Setup installer with setup data 6\\.7\\.0, which is not supported"
+      -l "${samples}/innosetup-6.7.4.exe")
 damaged(inno-damaged "${inno}" 8600000 "does not decompress|SHA-256 mismatch")
+# One bit flipped in the loader's offset table, which then no longer matches its checksum.
+damaged(inno-table   "${inno}" 1411750 "looks like an Inno Setup installer, but the offset table")
 
 # made(<name> <helper> <regular expression that the output must match> <arguments of the helper after its target>...)
 # The test extracts a small installer that a helper writes first: makeinno an Inno Setup installer,
@@ -107,6 +111,13 @@ set(skipped "  app.outside0\\.txt .external file, copied from outside the instal
 set(skipped "${skipped}  app.outside1\\.txt .downloaded at install time.\n")
 set(skipped "${skipped}  app.outside2\\.txt .archive extracted at install time.\n")
 made(inno-outside makeinno "3 files, [^\n]*; 3 not embedded\nNot embedded:\n${skipped}Extracted to " 3 3 +3)
+# What an installer of Inno Setup 5 or 6 begins with: the loader's offset table in its earlier
+# layout, and setup data named with the mark of a Unicode installer behind the version. It is
+# refused under that version. With setup data of another name there is no version to give.
+made(inno-older makeinno "Inno Setup installer with setup data 5\\.5\\.7, which is not supported"
+     old "Inno Setup Setup Data (5.5.7) (u)")
+made(inno-older-unnamed makeinno "Inno Setup installer of an older version, which is not supported"
+     old "Some other setup data")
 
 set(msi "${samples}/gh_2.105.0_windows_amd64.msi")
 check(msi-test      "1 file, 40\\.0 MiB.Tested: no errors"  ${engine} -t "${msi}")
