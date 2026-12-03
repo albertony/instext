@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(instext VERSION 0.1.0 DESCRIPTION "InstExt - Installer Extractor" LANGUAGES CXX)
+project(instext VERSION 0.1.1 DESCRIPTION "InstExt - Installer Extractor" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
